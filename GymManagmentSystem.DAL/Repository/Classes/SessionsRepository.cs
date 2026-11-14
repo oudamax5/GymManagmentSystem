@@ -25,6 +25,16 @@ namespace GymManagmentSystem.DAL.Repository.Classes
             
         }
 
+        public async Task<Dictionary<int, int>> GetBookedSlotsCountAsync(IEnumerable<int> sessionIds)
+        {
+            return await _dbContext.Bookings 
+        .Where(b => sessionIds.Contains(b.SessionId))
+        .GroupBy(b => b.SessionId)
+        .Select(g => new { SessionId = g.Key, Count = g.Count() })
+        .ToDictionaryAsync(x => x.SessionId, x => x.Count);
+        }
+        
+
         public async Task<int> GetCountBookedSlotsAsync(int SessionId)
         {
             return await _dbContext.MemberSessions.AsNoTracking().Where(x=> x.SessionId == SessionId).CountAsync();

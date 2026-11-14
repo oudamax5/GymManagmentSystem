@@ -25,15 +25,32 @@ public class SessionServices : ISessionsServices
 
     public async Task<Result<IEnumerable<SessionsViewModel>?>> GetAllSessionsAsyns()
     {
-       var Sessions = await _unitOfWork.sessionsRepository.GetAllSessionsWithTrainerAndCategory(null);
-        var MapedSessions = _mapper.Map<IEnumerable<SessionsViewModel>>(Sessions);
-        foreach(var Session in MapedSessions)
+        //var Sessions = await _unitOfWork.sessionsRepository.GetAllSessionsWithTrainerAndCategory(null);
+        // var MapedSessions = _mapper.Map<IEnumerable<SessionsViewModel>>(Sessions);
+        // foreach(var Session in MapedSessions)
+        // {
+        //     Session.AvailableSlots = 
+        //         Session.Capacity - await _unitOfWork.sessionsRepository.GetCountBookedSlotsAsync(Session.Id);
+        //     // N + 1 Query
+        // }
+        // return Result<IEnumerable<SessionsViewModel>?>.Ok(MapedSessions);
+        var sessions = await _unitOfWork.sessionsRepository.GetAllSessionsWithTrainerAndCategory(null);
+        var mappedSessions = _mapper.Map<IEnumerable<SessionsViewModel>>(sessions).ToList();
+
+        if (!mappedSessions.Any())
+            return Result<IEnumerable<SessionsViewModel>?>.Ok(mappedSessions);
+
+        var sessionIds = mappedSessions.Select(s => s.Id);
+        var bookedCounts = await _unitOfWork.sessionsRepository.GetBookedSlotsCountAsync(sessionIds);
+
+        foreach (var session in mappedSessions)
         {
-            Session.AvailableSlots = 
-                Session.Capacity - await _unitOfWork.sessionsRepository.GetCountBookedSlotsAsync(Session.Id);
-            // N + 1 Query
+            int bookedCount = bookedCounts.TryGetValue(session.Id, out int count) ? count : 0;
+            session.AvailableSlots = session.Capacity - bookedCount;
         }
-        return Result<IEnumerable<SessionsViewModel>?>.Ok(MapedSessions);
+
+        return Result<IEnumerable<SessionsViewModel>?>.Ok(mappedSessions);
+    
     }
 
     public async Task<Result> CreateSessionAsync(CreateSessionViewModel model)
